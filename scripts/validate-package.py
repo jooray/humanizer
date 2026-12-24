@@ -23,6 +23,12 @@ def require(match: re.Match[str] | None, message: str) -> re.Match[str]:
     return match
 
 
+def reject_repeats(numbers: list[int], where: str) -> None:
+    repeated = sorted({number for number in numbers if numbers.count(number) > 1})
+    if repeated:
+        raise SystemExit(f"Pattern numbers used more than once in {where}: {repeated}")
+
+
 frontmatter = require(
     re.match(r"\A---\n(.*?)\n---\n", SKILL, re.DOTALL),
     "SKILL.md must start with YAML frontmatter",
@@ -62,16 +68,19 @@ pattern_numbers = [
     int(number)
     for number in re.findall(r"(?m)^### ([0-9]+)\. ", SKILL)
 ]
+reject_repeats(pattern_numbers, "SKILL.md")
 pattern_count = len(pattern_numbers)
 if pattern_numbers != list(range(1, pattern_count + 1)):
     raise SystemExit(
         f"SKILL.md patterns must be numbered 1-N with no gaps, found {pattern_numbers}"
     )
 
-readme_numbers = {
+readme_numbers = [
     int(number) for number in re.findall(r"(?m)^\| ([0-9]+) \|", README)
-}
-if readme_numbers != set(range(1, pattern_count + 1)):
+]
+# Check before comparing as a set, which would hide a repeated row.
+reject_repeats(readme_numbers, "the README pattern table")
+if set(readme_numbers) != set(range(1, pattern_count + 1)):
     raise SystemExit(
         f"README pattern table must contain patterns 1-{pattern_count}, "
         f"found {sorted(readme_numbers)}"
